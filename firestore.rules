@@ -1,0 +1,792 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'shubhamsaha37@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() &&
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOperator() {
+      return isAdmin() ||
+        (isVerifiedUser() &&
+          exists(/databases/$(database)/documents/operators/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/operators/$(request.auth.uid)).data.active == true);
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptNum(data, field) {
+      return !(field in data) || (data[field] is int || data[field] is float);
+    }
+
+    function isOptStrList(data, field, maxItems) {
+      return !(field in data) ||
+        (data[field] is list &&
+          data[field].size() <= maxItems &&
+          (data[field].size() == 0 ||
+            (data[field][0] is string && data[field][0].size() <= 200)));
+    }
+
+    function isOptMapList(data, field, maxItems) {
+      return !(field in data) ||
+        (data[field] is list &&
+          data[field].size() <= maxItems &&
+          (data[field].size() == 0 || data[field][0] is map));
+    }
+
+    function isOptMap(data, field) {
+      return !(field in data) || data[field] is map;
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+
+    function isValidAdminRole(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == docId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptStr(data, 'displayName', 120) &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOperatorRole(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'active', 'approvedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'staffUsername', 'active', 'approvedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == docId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptStr(data, 'displayName', 120) &&
+        isOptStr(data, 'staffUsername', 64) &&
+        data.active is bool &&
+        data.approvedBy is string && data.approvedBy.size() >= 1 && data.approvedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOperatorRequest(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'requestedStaffUsername', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == docId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptStr(data, 'displayName', 120) &&
+        isOptStr(data, 'requestedStaffUsername', 64) &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEventPublicConfig(data) {
+      return data.keys().hasAll(['id', 'title', 'registrationOpen', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'uniqueRegPrefix', 'title', 'subtitle', 'dateLabel', 'timeLabel', 'venue', 'city',
+          'posterPresetId', 'posterLandscapeUrl', 'posterPortraitUrl', 'customPosterUrl',
+          'backdropMode', 'backdropColor', 'backdropScrimOpacity',
+          'liveButtonLabel', 'whatsappButtonLabel', 'whatsappCommunityUrl',
+          'whatsappNumber', 'whatsappTeamName', 'whatsappHours', 'facebookLiveUrl', 'isLiveActive',
+          'registrationOpen', 'registrationClosedLabel', 'registrationClosedMessage',
+          'organizerUsername', 'organizerDeskName', 'schedule',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.registrationOpen is bool &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isOptStr(data, 'uniqueRegPrefix', 20) &&
+        isOptStr(data, 'subtitle', 300) &&
+        isOptStr(data, 'dateLabel', 120) &&
+        isOptStr(data, 'timeLabel', 120) &&
+        isOptStr(data, 'venue', 200) &&
+        isOptStr(data, 'city', 120) &&
+        isOptStr(data, 'posterPresetId', 64) &&
+        isOptStr(data, 'posterLandscapeUrl', 500) &&
+        isOptStr(data, 'posterPortraitUrl', 500) &&
+        isOptStr(data, 'customPosterUrl', 400000) &&
+        isOptStr(data, 'backdropMode', 20) &&
+        isOptStr(data, 'backdropColor', 32) &&
+        isOptNum(data, 'backdropScrimOpacity') &&
+        isOptStr(data, 'liveButtonLabel', 80) &&
+        isOptStr(data, 'whatsappButtonLabel', 80) &&
+        isOptStr(data, 'whatsappCommunityUrl', 500) &&
+        isOptStr(data, 'whatsappNumber', 40) &&
+        isOptStr(data, 'whatsappTeamName', 120) &&
+        isOptStr(data, 'whatsappHours', 120) &&
+        isOptStr(data, 'facebookLiveUrl', 500) &&
+        isOptBool(data, 'isLiveActive') &&
+        isOptStr(data, 'registrationClosedLabel', 120) &&
+        isOptStr(data, 'registrationClosedMessage', 400) &&
+        isOptStr(data, 'organizerUsername', 64) &&
+        isOptStr(data, 'organizerDeskName', 120) &&
+        isOptMapList(data, 'schedule', 100);
+    }
+
+    function isValidEventPublicDisplay(data) {
+      return data.keys().hasAll(['updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'welcomeKicker', 'continueAsLabel', 'participantTabLabel', 'participantHintText',
+          'participantCtaLabel', 'organizerTabLabel', 'organizerHintText', 'organizerCtaLabel',
+          'homeTextStyles', 'uiTexts',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isOptStr(data, 'welcomeKicker', 160) &&
+        isOptStr(data, 'continueAsLabel', 120) &&
+        isOptStr(data, 'participantTabLabel', 80) &&
+        isOptStr(data, 'participantHintText', 300) &&
+        isOptStr(data, 'participantCtaLabel', 80) &&
+        isOptStr(data, 'organizerTabLabel', 80) &&
+        isOptStr(data, 'organizerHintText', 300) &&
+        isOptStr(data, 'organizerCtaLabel', 80) &&
+        isOptMap(data, 'homeTextStyles') &&
+        isOptMap(data, 'uiTexts');
+    }
+
+    function isValidEventPublicPayment(data) {
+      return data.keys().hasAll(['upiEnabled', 'cashEnabled', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'upiEnabled', 'activeOnlinePaymentMode', 'customPaymentQrUrl', 'gatewayName', 'gatewayUrl',
+          'razorpayMode', 'razorpayKeyId', 'razorpayTestKeyId', 'razorpayLiveKeyId',
+          'razorpayCheckoutName', 'razorpayThemeColor', 'autoConfirmRazorpay', 'autoVerifyRazorpay',
+          'upiLabel', 'upiDescription', 'registrationFee', 'upiId', 'upiPayeeName',
+          'requireUtr', 'paymentInstructions', 'cashEnabled', 'defaultCashAmount', 'allowCustomCashAmount',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.upiEnabled is bool &&
+        data.cashEnabled is bool &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isOptStr(data, 'activeOnlinePaymentMode', 24) &&
+        isOptStr(data, 'customPaymentQrUrl', 400000) &&
+        isOptStr(data, 'gatewayName', 80) &&
+        isOptStr(data, 'gatewayUrl', 500) &&
+        isOptStr(data, 'razorpayMode', 10) &&
+        isOptStr(data, 'razorpayKeyId', 100) &&
+        isOptStr(data, 'razorpayTestKeyId', 100) &&
+        isOptStr(data, 'razorpayLiveKeyId', 100) &&
+        isOptStr(data, 'razorpayCheckoutName', 120) &&
+        isOptStr(data, 'razorpayThemeColor', 24) &&
+        isOptBool(data, 'autoConfirmRazorpay') &&
+        isOptBool(data, 'autoVerifyRazorpay') &&
+        isOptStr(data, 'upiLabel', 120) &&
+        isOptStr(data, 'upiDescription', 300) &&
+        isOptStr(data, 'registrationFee', 40) &&
+        isOptStr(data, 'upiId', 120) &&
+        isOptStr(data, 'upiPayeeName', 120) &&
+        isOptBool(data, 'requireUtr') &&
+        isOptStr(data, 'paymentInstructions', 600) &&
+        isOptStr(data, 'defaultCashAmount', 40) &&
+        isOptBool(data, 'allowCustomCashAmount');
+    }
+
+    function isValidEventPublicPricing(data) {
+      return data.keys().hasAll(['updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'subjectOptions', 'maxSelectableSubjects', 'subjectPricingMode', 'pairedSlabTiers',
+          'extraSubjectAbove6Fee', 'pricingSchemaVersion', 'subjectFees', 'subjectCountTiers',
+          'allSubjectsUseSum', 'specialSubjectOptions', 'maxSelectableSpecialSubjects',
+          'specialSubjectPricingMode', 'specialPairedSlabTiers', 'specialExtraSubjectAbove6Fee',
+          'specialSubjectFees', 'specialSubjectCountTiers', 'specialAllSubjectsUseSum',
+          'baseRegistrationFee', 'onlineProcessingFeeEnabled', 'onlineProcessingFeeMode',
+          'onlineProcessingFeeValue', 'onlineProcessingFeeLabel', 'cashUseCalculatedFee',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isOptStrList(data, 'subjectOptions', 100) &&
+        isOptNum(data, 'maxSelectableSubjects') &&
+        isOptStr(data, 'subjectPricingMode', 24) &&
+        isOptMap(data, 'pairedSlabTiers') &&
+        isOptNum(data, 'extraSubjectAbove6Fee') &&
+        isOptNum(data, 'pricingSchemaVersion') &&
+        isOptMap(data, 'subjectFees') &&
+        isOptMap(data, 'subjectCountTiers') &&
+        isOptBool(data, 'allSubjectsUseSum') &&
+        isOptStrList(data, 'specialSubjectOptions', 100) &&
+        isOptNum(data, 'maxSelectableSpecialSubjects') &&
+        isOptStr(data, 'specialSubjectPricingMode', 24) &&
+        isOptMap(data, 'specialPairedSlabTiers') &&
+        isOptNum(data, 'specialExtraSubjectAbove6Fee') &&
+        isOptMap(data, 'specialSubjectFees') &&
+        isOptMap(data, 'specialSubjectCountTiers') &&
+        isOptBool(data, 'specialAllSubjectsUseSum') &&
+        isOptNum(data, 'baseRegistrationFee') &&
+        isOptBool(data, 'onlineProcessingFeeEnabled') &&
+        isOptStr(data, 'onlineProcessingFeeMode', 16) &&
+        isOptNum(data, 'onlineProcessingFeeValue') &&
+        isOptStr(data, 'onlineProcessingFeeLabel', 120) &&
+        isOptBool(data, 'cashUseCalculatedFee');
+    }
+
+    function isValidEventPrivateState(data) {
+      return data.keys().hasAll(['teamUsers', 'cashHandovers', 'onlineSettlements', 'accountLedgerEntries', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'teamUsers', 'cashHandovers', 'onlineSettlements', 'accountLedgerEntries',
+          'formStatusLabel', 'formStatusPresets', 'defaultSubmittedFormStatus', 'defaultConfirmedFormStatus',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.teamUsers is list && data.teamUsers.size() <= 100 &&
+        (data.teamUsers.size() == 0 || data.teamUsers[0] is map) &&
+        data.cashHandovers is list && data.cashHandovers.size() <= 500 &&
+        (data.cashHandovers.size() == 0 || data.cashHandovers[0] is map) &&
+        data.onlineSettlements is list && data.onlineSettlements.size() <= 500 &&
+        (data.onlineSettlements.size() == 0 || data.onlineSettlements[0] is map) &&
+        data.accountLedgerEntries is list && data.accountLedgerEntries.size() <= 1000 &&
+        (data.accountLedgerEntries.size() == 0 || data.accountLedgerEntries[0] is map) &&
+        isOptStr(data, 'formStatusLabel', 80) &&
+        isOptStrList(data, 'formStatusPresets', 50) &&
+        isOptStr(data, 'defaultSubmittedFormStatus', 80) &&
+        isOptStr(data, 'defaultConfirmedFormStatus', 80) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRegistration(data, regId) {
+      return data.keys().hasAll([
+          'id', 'serialNo', 'passCode', 'fullName', 'phone',
+          'paymentMethod', 'registeredAt', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'serialNo', 'passCode', 'fullName', 'nameBengali', 'nameEnglish',
+          'fatherName', 'dob', 'studentClass', 'schoolName', 'address', 'phone', 'email',
+          'division', 'subjects', 'specialSubjects', 'applicantSignature', 'tier',
+          'paymentMethod', 'paymentStatus', 'paymentUniqueCode', 'paymentChannel', 'paymentRef',
+          'paymentProofUrl', 'paidAmount', 'razorpayOrderId', 'razorpayPaymentId',
+          'razorpaySignatureVerified', 'cashAmount', 'collectedBy', 'submittedByName',
+          'registeredByRole', 'formStatus', 'scrutinyNote', 'registeredAt',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == regId &&
+        (data.serialNo is int || data.serialNo is float) && data.serialNo >= 1 &&
+        data.passCode is string && data.passCode.size() >= 1 && data.passCode.size() <= 64 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160 &&
+        isOptStr(data, 'nameBengali', 160) &&
+        isOptStr(data, 'nameEnglish', 160) &&
+        isOptStr(data, 'fatherName', 160) &&
+        isOptStr(data, 'dob', 40) &&
+        isOptStr(data, 'studentClass', 40) &&
+        isOptStr(data, 'schoolName', 200) &&
+        isOptStr(data, 'address', 400) &&
+        data.phone is string && data.phone.size() <= 32 &&
+        isOptStr(data, 'email', 200) &&
+        isOptStr(data, 'division', 64) &&
+        isOptStrList(data, 'subjects', 50) &&
+        isOptStrList(data, 'specialSubjects', 50) &&
+        isOptStr(data, 'applicantSignature', 200) &&
+        isOptStr(data, 'tier', 64) &&
+        data.paymentMethod is string && data.paymentMethod in ['Online', 'Cash'] &&
+        isOptStr(data, 'paymentStatus', 24) &&
+        isOptStr(data, 'paymentUniqueCode', 80) &&
+        isOptStr(data, 'paymentChannel', 80) &&
+        isOptStr(data, 'paymentRef', 160) &&
+        isOptStr(data, 'paymentProofUrl', 750000) &&
+        isOptStr(data, 'paidAmount', 40) &&
+        isOptStr(data, 'razorpayOrderId', 120) &&
+        isOptStr(data, 'razorpayPaymentId', 120) &&
+        isOptBool(data, 'razorpaySignatureVerified') &&
+        isOptStr(data, 'cashAmount', 40) &&
+        isOptStr(data, 'collectedBy', 80) &&
+        isOptStr(data, 'submittedByName', 120) &&
+        isOptStr(data, 'registeredByRole', 40) &&
+        isOptStr(data, 'formStatus', 80) &&
+        isOptStr(data, 'scrutinyNote', 500) &&
+        (data.registeredAt is int || data.registeredAt is float) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStageConfig(data) {
+      return data.keys().hasAll(['config', 'stageUpdatedAt', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'config', 'activeLineupId', 'judgeHeartbeats',
+          'stageUpdatedAt', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.config is map &&
+        (!('activeLineupId' in data) || data.activeLineupId == null || isValidId(data.activeLineupId)) &&
+        isOptMap(data, 'judgeHeartbeats') &&
+        (data.stageUpdatedAt is int || data.stageUpdatedAt is float) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStageLineupItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'participantId', 'passCode', 'participantName', 'division',
+          'subject', 'subjectSection', 'orderNo', 'status',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'participantId', 'passCode', 'participantName', 'nameBengali',
+          'schoolName', 'studentClass', 'division', 'subject', 'subjectSection',
+          'orderNo', 'status', 'scheduledDate', 'scheduledStartTime',
+          'scheduledEndTime', 'stageName', 'announcedAt', 'completedAt',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == itemId &&
+        data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 128 &&
+        data.passCode is string && data.passCode.size() >= 1 && data.passCode.size() <= 64 &&
+        data.participantName is string && data.participantName.size() >= 1 && data.participantName.size() <= 160 &&
+        isOptStr(data, 'nameBengali', 160) &&
+        isOptStr(data, 'schoolName', 200) &&
+        isOptStr(data, 'studentClass', 40) &&
+        data.division is string && data.division.size() <= 64 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+        data.subjectSection is string && data.subjectSection in ['Regular (#9)', 'Special (#10)'] &&
+        (data.orderNo is int || data.orderNo is float) &&
+        data.status is string && data.status in ['queued', 'on_stage', 'completed', 'skipped', 'absent'] &&
+        isOptStr(data, 'scheduledDate', 40) &&
+        isOptStr(data, 'scheduledStartTime', 40) &&
+        isOptStr(data, 'scheduledEndTime', 40) &&
+        isOptStr(data, 'stageName', 120) &&
+        isOptNum(data, 'announcedAt') &&
+        isOptNum(data, 'completedAt') &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStageScore(data, scoreId) {
+      return data.keys().hasAll([
+          'id', 'lineupItemId', 'participantId', 'passCode', 'subject', 'division',
+          'judgeUsername', 'judgeName', 'score', 'maxScore', 'locked', 'submittedAt',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'lineupItemId', 'participantId', 'passCode', 'subject', 'division',
+          'judgeUsername', 'judgeName', 'score', 'maxScore', 'categoryScores', 'locked',
+          'submittedAt', 'reopenedByAdmin', 'reopenedAt', 'adminEditedBy',
+          'adminEditedAt', 'adminEditNote', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == scoreId &&
+        isValidId(data.lineupItemId) &&
+        data.participantId is string && data.participantId.size() >= 1 && data.participantId.size() <= 128 &&
+        data.passCode is string && data.passCode.size() >= 1 && data.passCode.size() <= 64 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+        data.division is string && data.division.size() <= 64 &&
+        data.judgeUsername is string && data.judgeUsername.size() >= 1 && data.judgeUsername.size() <= 64 &&
+        data.judgeName is string && data.judgeName.size() >= 1 && data.judgeName.size() <= 120 &&
+        (data.score is int || data.score is float) && data.score >= 0 && data.score <= 100 &&
+        (data.maxScore is int || data.maxScore is float) && data.maxScore >= 5 && data.maxScore <= 100 &&
+        isOptMapList(data, 'categoryScores', 10) &&
+        data.locked is bool &&
+        (data.submittedAt is int || data.submittedAt is float) &&
+        isOptBool(data, 'reopenedByAdmin') &&
+        isOptNum(data, 'reopenedAt') &&
+        isOptStr(data, 'adminEditedBy', 120) &&
+        isOptNum(data, 'adminEditedAt') &&
+        isOptStr(data, 'adminEditNote', 300) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStageAward(data, awardId) {
+      return data.keys().hasAll([
+          'lineupItemId', 'prizeTitle', 'given', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'lineupItemId', 'prizeTitle', 'given', 'givenAt', 'givenBy', 'note',
+          'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.lineupItemId) &&
+        data.lineupItemId == awardId &&
+        data.prizeTitle is string && data.prizeTitle.size() >= 1 && data.prizeTitle.size() <= 160 &&
+        data.given is bool &&
+        isOptNum(data, 'givenAt') &&
+        isOptStr(data, 'givenBy', 120) &&
+        isOptStr(data, 'note', 300) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() &&
+        isValidId(uid) &&
+        isValidAdminRole(incoming(), uid) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(uid) &&
+        isValidAdminRole(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'grantedBy']);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /operators/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() &&
+        isValidId(uid) &&
+        isValidOperatorRole(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(uid) &&
+        isValidOperatorRole(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'staffUsername', 'active', 'approvedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /operator_requests/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidOperatorRequest(incoming(), uid) &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isValidOperatorRequest(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'requestedStaffUsername', 'updatedAt'])) ||
+          (isOwner(uid) &&
+            (existing().status != 'approved' || !exists(/databases/$(database)/documents/operators/$(uid))) &&
+            incoming().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'requestedStaffUsername', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && (isAdmin() || isOwner(uid));
+    }
+
+    match /event_public/{docId} {
+      allow get: if isValidId(docId) && docId in ['config', 'display', 'payment', 'pricing'];
+      allow list: if false;
+      allow create: if isOperator() &&
+        isValidId(docId) &&
+        docId in ['config', 'display', 'payment', 'pricing'] &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (docId == 'config' && isValidEventPublicConfig(incoming())) ||
+          (docId == 'display' && isValidEventPublicDisplay(incoming())) ||
+          (docId == 'payment' && isValidEventPublicPayment(incoming())) ||
+          (docId == 'pricing' && isValidEventPublicPricing(incoming()))
+        );
+      allow update: if isOperator() &&
+        isValidId(docId) &&
+        docId in ['config', 'display', 'payment', 'pricing'] &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          (docId == 'config' &&
+            isValidEventPublicConfig(incoming()) &&
+            incoming().id == existing().id &&
+            (
+              isAdmin() ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['registrationOpen', 'updatedByUid', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'uniqueRegPrefix', 'title', 'subtitle', 'dateLabel', 'timeLabel', 'venue', 'city',
+                'posterPresetId', 'posterLandscapeUrl', 'posterPortraitUrl', 'customPosterUrl',
+                'backdropMode', 'backdropColor', 'backdropScrimOpacity',
+                'liveButtonLabel', 'whatsappButtonLabel', 'whatsappCommunityUrl',
+                'whatsappNumber', 'whatsappTeamName', 'whatsappHours', 'facebookLiveUrl', 'isLiveActive',
+                'registrationOpen', 'registrationClosedLabel', 'registrationClosedMessage',
+                'organizerUsername', 'organizerDeskName', 'schedule',
+                'updatedByUid', 'updatedAt'
+              ])
+            )) ||
+          (docId == 'display' &&
+            isValidEventPublicDisplay(incoming()) &&
+            (
+              isAdmin() ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'welcomeKicker', 'continueAsLabel', 'participantTabLabel', 'participantHintText',
+                'participantCtaLabel', 'organizerTabLabel', 'organizerHintText', 'organizerCtaLabel',
+                'homeTextStyles', 'uiTexts',
+                'updatedByUid', 'updatedAt'
+              ])
+            )) ||
+          (docId == 'payment' &&
+            isValidEventPublicPayment(incoming()) &&
+            (
+              isAdmin() ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'upiEnabled', 'activeOnlinePaymentMode', 'customPaymentQrUrl', 'gatewayName', 'gatewayUrl',
+                'razorpayMode', 'razorpayKeyId', 'razorpayTestKeyId', 'razorpayLiveKeyId',
+                'razorpayCheckoutName', 'razorpayThemeColor', 'autoConfirmRazorpay', 'autoVerifyRazorpay',
+                'upiLabel', 'upiDescription', 'registrationFee', 'upiId', 'upiPayeeName',
+                'requireUtr', 'paymentInstructions', 'cashEnabled', 'defaultCashAmount', 'allowCustomCashAmount',
+                'updatedByUid', 'updatedAt'
+              ])
+            )) ||
+          (docId == 'pricing' &&
+            isValidEventPublicPricing(incoming()) &&
+            (
+              isAdmin() ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'subjectOptions', 'maxSelectableSubjects', 'subjectPricingMode', 'pairedSlabTiers',
+                'extraSubjectAbove6Fee', 'pricingSchemaVersion', 'subjectFees', 'subjectCountTiers',
+                'allSubjectsUseSum', 'specialSubjectOptions', 'maxSelectableSpecialSubjects',
+                'specialSubjectPricingMode', 'specialPairedSlabTiers', 'specialExtraSubjectAbove6Fee',
+                'specialSubjectFees', 'specialSubjectCountTiers', 'specialAllSubjectsUseSum',
+                'baseRegistrationFee', 'onlineProcessingFeeEnabled', 'onlineProcessingFeeMode',
+                'onlineProcessingFeeValue', 'onlineProcessingFeeLabel', 'cashUseCalculatedFee',
+                'updatedByUid', 'updatedAt'
+              ])
+            ))
+        );
+      allow delete: if false;
+    }
+
+    match /event_private/{docId} {
+      allow get: if isValidId(docId) && docId == 'state' && isOperator();
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidId(docId) &&
+        docId == 'state' &&
+        isValidEventPrivateState(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOperator() &&
+        isValidId(docId) &&
+        docId == 'state' &&
+        isValidEventPrivateState(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'teamUsers', 'cashHandovers', 'onlineSettlements', 'accountLedgerEntries',
+              'formStatusLabel', 'formStatusPresets', 'defaultSubmittedFormStatus', 'defaultConfirmedFormStatus',
+              'updatedByUid', 'updatedAt'
+            ])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'cashHandovers', 'onlineSettlements', 'accountLedgerEntries', 'updatedByUid', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    match /registrations/{regId} {
+      allow get: if isValidId(regId) && isOperator();
+      allow list: if isOperator();
+      allow create: if isOperator() &&
+        isValidId(regId) &&
+        isValidRegistration(incoming(), regId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOperator() &&
+        isValidId(regId) &&
+        isValidRegistration(incoming(), regId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'nameBengali', 'nameEnglish', 'fatherName', 'dob',
+            'studentClass', 'schoolName', 'address', 'phone', 'email', 'division',
+            'subjects', 'specialSubjects', 'applicantSignature', 'tier',
+            'paymentMethod', 'paymentStatus', 'paymentUniqueCode', 'paymentChannel',
+            'paymentRef', 'paymentProofUrl', 'paidAmount', 'razorpayOrderId',
+            'razorpayPaymentId', 'razorpaySignatureVerified', 'cashAmount',
+            'collectedBy', 'submittedByName', 'registeredByRole',
+            'formStatus', 'scrutinyNote', 'updatedByUid', 'updatedAt'
+          ])
+        );
+      allow delete: if isAdmin() && isValidId(regId);
+    }
+
+    match /stage_config/{docId} {
+      allow get: if isValidId(docId) && docId == 'main' && isOperator();
+      allow list: if false;
+      allow create: if isOperator() &&
+        isValidId(docId) &&
+        docId == 'main' &&
+        isValidStageConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOperator() &&
+        isValidId(docId) &&
+        docId == 'main' &&
+        isValidStageConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'config', 'activeLineupId', 'judgeHeartbeats', 'stageUpdatedAt', 'updatedByUid', 'updatedAt'
+            ])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeLineupId', 'judgeHeartbeats', 'stageUpdatedAt', 'updatedByUid', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    match /stage_lineup/{itemId} {
+      allow get: if isValidId(itemId) && isOperator();
+      allow list: if isOperator();
+      allow create: if isOperator() &&
+        isValidId(itemId) &&
+        isValidStageLineupItem(incoming(), itemId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOperator() &&
+        isValidId(itemId) &&
+        isValidStageLineupItem(incoming(), itemId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderNo', 'status', 'scheduledDate', 'scheduledStartTime',
+            'scheduledEndTime', 'stageName', 'announcedAt', 'completedAt',
+            'updatedByUid', 'updatedAt'
+          ])
+        );
+      allow delete: if isOperator() && isValidId(itemId);
+    }
+
+    match /stage_scores/{scoreId} {
+      allow get: if isValidId(scoreId) && isOperator();
+      allow list: if isOperator();
+      allow create: if isOperator() &&
+        isValidId(scoreId) &&
+        isValidStageScore(incoming(), scoreId) &&
+        (exists(/databases/$(database)/documents/stage_lineup/$(incoming().lineupItemId)) ||
+          existsAfter(/databases/$(database)/documents/stage_lineup/$(incoming().lineupItemId))) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOperator() &&
+        isValidId(scoreId) &&
+        isValidStageScore(incoming(), scoreId) &&
+        incoming().id == existing().id &&
+        incoming().lineupItemId == existing().lineupItemId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'score', 'maxScore', 'categoryScores', 'locked', 'submittedAt',
+              'reopenedByAdmin', 'reopenedAt', 'adminEditedBy', 'adminEditedAt',
+              'adminEditNote', 'updatedByUid', 'updatedAt'
+            ])) ||
+          (existing().locked == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'score', 'categoryScores', 'locked', 'submittedAt', 'updatedByUid', 'updatedAt'
+            ]))
+        );
+      allow delete: if isAdmin() && isValidId(scoreId);
+    }
+
+    match /stage_awards/{awardId} {
+      allow get: if isValidId(awardId) && isOperator();
+      allow list: if isOperator();
+      allow create: if isOperator() &&
+        isValidId(awardId) &&
+        isValidStageAward(incoming(), awardId) &&
+        (exists(/databases/$(database)/documents/stage_lineup/$(incoming().lineupItemId)) ||
+          existsAfter(/databases/$(database)/documents/stage_lineup/$(incoming().lineupItemId))) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOperator() &&
+        isValidId(awardId) &&
+        isValidStageAward(incoming(), awardId) &&
+        incoming().lineupItemId == existing().lineupItemId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'prizeTitle', 'given', 'givenAt', 'givenBy', 'note', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(awardId);
+    }
+  }
+}

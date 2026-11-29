@@ -1,0 +1,1021 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized admin account with full organizer and cloud sync privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "OperatorRole": {
+      "title": "OperatorRole",
+      "description": "Approved staff Google account authorized for real-time cloud sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "staffUsername": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "active", "approvedBy", "createdAt", "updatedAt"]
+    },
+    "OperatorRequest": {
+      "title": "OperatorRequest",
+      "description": "Staff Google sign-in request awaiting admin approval for cloud sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "requestedStaffUsername": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "status", "createdAt", "updatedAt"]
+    },
+    "EventPublicConfig": {
+      "title": "EventPublicConfig",
+      "description": "Public core event metadata, poster backdrop, live links, kill switch, organizer identity, and schedule (event_public/config).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uniqueRegPrefix": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "timeLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "venue": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "posterPresetId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "posterLandscapeUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "posterPortraitUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "customPosterUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "backdropMode": {
+          "type": "string",
+          "enum": ["poster", "gradient", "solid"],
+          "maxLength": 20
+        },
+        "backdropColor": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "backdropScrimOpacity": {
+          "type": "number"
+        },
+        "liveButtonLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "whatsappButtonLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "whatsappCommunityUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "whatsappTeamName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "whatsappHours": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "facebookLiveUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isLiveActive": {
+          "type": "boolean"
+        },
+        "registrationOpen": {
+          "type": "boolean"
+        },
+        "registrationClosedLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "registrationClosedMessage": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "organizerUsername": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "organizerDeskName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "schedule": {
+          "type": "array"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "registrationOpen", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "EventPublicDisplay": {
+      "title": "EventPublicDisplay",
+      "description": "Public home welcome copy, role tab labels, typography styles, and localized UI text overrides (event_public/display).",
+      "type": "object",
+      "properties": {
+        "welcomeKicker": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "continueAsLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "participantTabLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "participantHintText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "participantCtaLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "organizerTabLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "organizerHintText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "organizerCtaLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "homeTextStyles": {
+          "type": "object"
+        },
+        "uiTexts": {
+          "type": "object"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["updatedByUid", "createdAt", "updatedAt"]
+    },
+    "EventPublicPayment": {
+      "title": "EventPublicPayment",
+      "description": "Public online payment mode, QR, Razorpay public keys, UPI details, and cash preset settings (event_public/payment).",
+      "type": "object",
+      "properties": {
+        "upiEnabled": {
+          "type": "boolean"
+        },
+        "activeOnlinePaymentMode": {
+          "type": "string",
+          "enum": ["qr", "gateway", "upi_redirect"],
+          "maxLength": 24
+        },
+        "customPaymentQrUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "gatewayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "gatewayUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "razorpayMode": {
+          "type": "string",
+          "enum": ["test", "live"],
+          "maxLength": 10
+        },
+        "razorpayKeyId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "razorpayTestKeyId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "razorpayLiveKeyId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "razorpayCheckoutName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "razorpayThemeColor": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "autoConfirmRazorpay": {
+          "type": "boolean"
+        },
+        "autoVerifyRazorpay": {
+          "type": "boolean"
+        },
+        "upiLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "upiDescription": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "registrationFee": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "upiPayeeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "requireUtr": {
+          "type": "boolean"
+        },
+        "paymentInstructions": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "cashEnabled": {
+          "type": "boolean"
+        },
+        "defaultCashAmount": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "allowCustomCashAmount": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["upiEnabled", "cashEnabled", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "EventPublicPricing": {
+      "title": "EventPublicPricing",
+      "description": "Public subject lists, slab tiers, special subjects, base registration fee, and processing fee settings (event_public/pricing).",
+      "type": "object",
+      "properties": {
+        "subjectOptions": {
+          "type": "array"
+        },
+        "maxSelectableSubjects": {
+          "type": "number"
+        },
+        "subjectPricingMode": {
+          "type": "string",
+          "enum": ["paired_slab", "per_subject", "count_tier"],
+          "maxLength": 24
+        },
+        "pairedSlabTiers": {
+          "type": "object"
+        },
+        "extraSubjectAbove6Fee": {
+          "type": "number"
+        },
+        "pricingSchemaVersion": {
+          "type": "number"
+        },
+        "subjectFees": {
+          "type": "object"
+        },
+        "subjectCountTiers": {
+          "type": "object"
+        },
+        "allSubjectsUseSum": {
+          "type": "boolean"
+        },
+        "specialSubjectOptions": {
+          "type": "array"
+        },
+        "maxSelectableSpecialSubjects": {
+          "type": "number"
+        },
+        "specialSubjectPricingMode": {
+          "type": "string",
+          "enum": ["paired_slab", "per_subject", "count_tier"],
+          "maxLength": 24
+        },
+        "specialPairedSlabTiers": {
+          "type": "object"
+        },
+        "specialExtraSubjectAbove6Fee": {
+          "type": "number"
+        },
+        "specialSubjectFees": {
+          "type": "object"
+        },
+        "specialSubjectCountTiers": {
+          "type": "object"
+        },
+        "specialAllSubjectsUseSum": {
+          "type": "boolean"
+        },
+        "baseRegistrationFee": {
+          "type": "number"
+        },
+        "onlineProcessingFeeEnabled": {
+          "type": "boolean"
+        },
+        "onlineProcessingFeeMode": {
+          "type": "string",
+          "enum": ["flat", "percent"],
+          "maxLength": 16
+        },
+        "onlineProcessingFeeValue": {
+          "type": "number"
+        },
+        "onlineProcessingFeeLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cashUseCalculatedFee": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["updatedByUid", "createdAt", "updatedAt"]
+    },
+    "EventPrivateState": {
+      "title": "EventPrivateState",
+      "description": "Protected organizer state holding team roles, financial handovers, settlements, and ledger entries.",
+      "type": "object",
+      "properties": {
+        "teamUsers": {
+          "type": "array"
+        },
+        "cashHandovers": {
+          "type": "array"
+        },
+        "onlineSettlements": {
+          "type": "array"
+        },
+        "accountLedgerEntries": {
+          "type": "array"
+        },
+        "formStatusLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "formStatusPresets": {
+          "type": "array"
+        },
+        "defaultSubmittedFormStatus": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "defaultConfirmedFormStatus": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["teamUsers", "cashHandovers", "onlineSettlements", "accountLedgerEntries", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Participant registration form record including contact details, subjects, and payment verification.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serialNo": {
+          "type": "number"
+        },
+        "passCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nameBengali": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nameEnglish": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "fatherName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "dob": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "studentClass": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "division": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "subjects": {
+          "type": "array"
+        },
+        "specialSubjects": {
+          "type": "array"
+        },
+        "applicantSignature": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "tier": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Online", "Cash"],
+          "maxLength": 20
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["confirmed", "processing"],
+          "maxLength": 24
+        },
+        "paymentUniqueCode": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "paymentChannel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "paymentProofUrl": {
+          "type": "string",
+          "maxLength": 750000
+        },
+        "paidAmount": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "razorpayOrderId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "razorpayPaymentId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "razorpaySignatureVerified": {
+          "type": "boolean"
+        },
+        "cashAmount": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "collectedBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "submittedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "registeredByRole": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "formStatus": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "scrutinyNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "registeredAt": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "serialNo", "passCode", "fullName", "phone", "paymentMethod", "registeredAt", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "StageConfig": {
+      "title": "StageConfig",
+      "description": "Live stage announcer configuration, active lineup item ID, and judge scoring settings.",
+      "type": "object",
+      "properties": {
+        "config": {
+          "type": "object"
+        },
+        "activeLineupId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "judgeHeartbeats": {
+          "type": "object"
+        },
+        "stageUpdatedAt": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["config", "stageUpdatedAt", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "StageLineupItem": {
+      "title": "StageLineupItem",
+      "description": "Scheduled performance entry in the stage announcer lineup.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participantId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "participantName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nameBengali": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "studentClass": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "division": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subjectSection": {
+          "type": "string",
+          "enum": ["Regular (#9)", "Special (#10)"],
+          "maxLength": 24
+        },
+        "orderNo": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "on_stage", "completed", "skipped", "absent"],
+          "maxLength": 24
+        },
+        "scheduledDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "scheduledStartTime": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "scheduledEndTime": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "stageName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "announcedAt": {
+          "type": "number"
+        },
+        "completedAt": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "participantId", "passCode", "participantName", "division", "subject", "subjectSection", "orderNo", "status", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "StageScore": {
+      "title": "StageScore",
+      "description": "Judge score submission for a stage lineup performance.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lineupItemId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participantId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "division": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "judgeUsername": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "judgeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "score": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "categoryScores": {
+          "type": "array"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "submittedAt": {
+          "type": "number"
+        },
+        "reopenedByAdmin": {
+          "type": "boolean"
+        },
+        "reopenedAt": {
+          "type": "number"
+        },
+        "adminEditedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "adminEditedAt": {
+          "type": "number"
+        },
+        "adminEditNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "lineupItemId", "participantId", "passCode", "subject", "division", "judgeUsername", "judgeName", "score", "maxScore", "locked", "submittedAt", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "StageAward": {
+      "title": "StageAward",
+      "description": "Prize award and handover tracking record for a stage lineup entry.",
+      "type": "object",
+      "properties": {
+        "lineupItemId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "prizeTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "given": {
+          "type": "boolean"
+        },
+        "givenAt": {
+          "type": "number"
+        },
+        "givenBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["lineupItemId", "prizeTitle", "given", "updatedByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Authorized admin accounts granted full access."
+    },
+    "/operators/{uid}": {
+      "schema": { "$ref": "#/entities/OperatorRole" },
+      "description": "Approved staff operator accounts for real-time cloud sync."
+    },
+    "/operator_requests/{uid}": {
+      "schema": { "$ref": "#/entities/OperatorRequest" },
+      "description": "Pending staff requests for Google cloud sync approval."
+    },
+    "/event_public/{docId}": {
+      "schema": { "$ref": "#/entities/EventPublicConfig" },
+      "description": "Public non-PII event configuration documents split across config, display, payment, and pricing."
+    },
+    "/event_private/{docId}": {
+      "schema": { "$ref": "#/entities/EventPrivateState" },
+      "description": "Operator-only private team roles and financial ledger state (state)."
+    },
+    "/registrations/{regId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Participant registration documents with contact PII and payment proofs."
+    },
+    "/stage_config/{docId}": {
+      "schema": { "$ref": "#/entities/StageConfig" },
+      "description": "Live stage announcer configuration and active lineup state (main)."
+    },
+    "/stage_lineup/{itemId}": {
+      "schema": { "$ref": "#/entities/StageLineupItem" },
+      "description": "Real-time stage lineup queue and performance statuses."
+    },
+    "/stage_scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/StageScore" },
+      "description": "Real-time multi-judge score entries linked to lineup items."
+    },
+    "/stage_awards/{awardId}": {
+      "schema": { "$ref": "#/entities/StageAward" },
+      "description": "Real-time prize award handover records linked to lineup items."
+    }
+  }
+}
